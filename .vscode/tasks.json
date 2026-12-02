@@ -1,0 +1,42 @@
+{
+    "version": "2.0.0",
+    "inputs": [
+        {
+            "id": "inputFile",
+            "type": "promptString",
+            "description": "Input file to pass to the program",
+            "default": "input.txt"
+        }
+    ],
+    "tasks": [
+        {
+            "label": "fpc: build",
+            "type": "shell",
+            "command": "mkdir -p '${fileDirname}/build' && fpc -Mobjfpc -Sh -g -gl -vewn '-FE${fileDirname}/build' '${file}'",
+            "group": { "kind": "build", "isDefault": true },
+            "presentation": { "reveal": "always", "clear": true },
+            "problemMatcher": {
+                "owner": "pascal",
+                "fileLocation": ["relative", "${fileDirname}"],
+                "pattern": {
+                    "regexp": "^(.+\\.(?:pas|pp|inc))\\((\\d+),(\\d+)\\)\\s+(Fatal|Error|Warning|Note|Hint):\\s+(.*)$",
+                    "file": 1,
+                    "line": 2,
+                    "column": 3,
+                    "severity": 4,
+                    "message": 5
+                }
+            }
+        },
+        {
+            "label": "fpc: build and run",
+            "type": "shell",
+            "command": "'${fileDirname}/build/${fileBasenameNoExtension}' '${input:inputFile}'",
+            "options": { "cwd": "${fileDirname}" },
+            "dependsOn": "fpc: build",
+            "group": { "kind": "test", "isDefault": true },
+            "presentation": { "reveal": "always", "focus": true },
+            "problemMatcher": []
+        }
+    ]
+}
