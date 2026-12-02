@@ -29,7 +29,6 @@ BEGIN
     WriteLn(StdErr, 'warning: ', Msg)
 END;
 
-{ Forward steps from CurrPos to NextPos; the same colour is a full turn. }
 FUNCTION ComputeDistance(CurrPos, NextPos : Color) : Integer;
 BEGIN
     Result := Ord(NextPos) - Ord(CurrPos);
