@@ -3,14 +3,20 @@ PROGRAM DAY03P1;
 {$mode objfpc}{$H+}
 
 USES
-    SysUtils;
+    Generics.Collections, SysUtils;
 
 TYPE
-    GridType = ARRAY OF ARRAY OF Boolean;
+    Position = RECORD
+        Row, Col    : Word;
+    END;
+
+    PositionSet = SPECIALIZE THashSet<Position>;
+    ColList     = SPECIALIZE TList<Word>;
+    ColLists    = ARRAY OF ColList;
 
 VAR
-    Grid    : GridType;
-    Count   : Word;
+    Trees   : PositionSet;
+    Count   : LongWord;
 
 PROCEDURE Usage;
 BEGIN
@@ -29,71 +35,101 @@ BEGIN
     WriteLn(StdErr, 'warning: ', Msg)
 END;
 
-FUNCTION ReadFile(CONST Path : String) : GridType;
+FUNCTION ReadFile(CONST Path : String) : PositionSet;
 VAR
-    Infile              : TextFile;
-    Line                : String;
-    Row, Col, NumCols   : Word;
+    Infile      : TextFile;
+    Line        : String;
+    Row, Col    : Word;
+    Tree        : Position;
 
 BEGIN
     Row := 0;
-    Result := Nil;
     IF NOT FileExists(Path) THEN
         Error('input file not found: ' + Path);
     AssignFile(Infile, Path);
     Reset(Infile);
+    Result := PositionSet.Create;
     TRY
         WHILE NOT Eof(Infile) DO
         BEGIN
             ReadLn(Infile, Line);
             IF Line = '' THEN
                 CONTINUE;
-            NumCols := Length(Line);
-            SetLength(Result, Row + 1);
-            SetLength(Result[Row], NumCols);
-            FOR Col := 0 TO NumCols - 1 DO
+            FOR Col := 0 TO Length(Line) - 1 DO
                 IF Line[Col + 1] = '#' THEN
-                    Result[Row][Col] := True
-                ELSE IF Line[Col + 1] = '.' THEN
-                    Result[Row][Col] := False
-                ELSE
+                BEGIN
+                    Tree.Row := Row;
+                    Tree.Col := Col;
+                    Result.Add(Tree)
+                END
+                ELSE IF Line[Col + 1] <> '.' THEN
                     Warn('ignoring unexpected character in input file');
-            Inc(Row);
+            Inc(Row)
         END
     FINALLY
         CloseFile(Infile)
     END
 END;
 
-FUNCTION ScanGrid(CONST Grid : GridType) : Word;
+FUNCTION CountSquares(CONST Trees : PositionSet) : LongWord;
 VAR
-    LastRow, LastCol, ULRow, ULCol, URCol, Delta, LLRow    : Word;
+    Tree                : Position;
+    MaxRow              : Word;
+    Rows                : ColLists;
+    Cols                : ColList;
+    Row, I, J           : Integer;
+    Corner              : Position;
 
 BEGIN
     Result := 0;
-    LastRow := Length(Grid) - 1;
-    LastCol := Length(Grid[0]) - 1;
-    FOR ULRow := 0 TO LastRow - 1 DO
-        FOR ULCol := 0 TO LastCol - 1 DO
+    IF Trees.Count = 0 THEN
+        EXIT;
+
+    MaxRow := 0;
+    FOR Tree IN Trees DO
+        IF Tree.Row > MaxRow THEN
+            MaxRow := Tree.Row;
+
+    Rows := Nil;
+    SetLength(Rows, MaxRow + 1);
+    FOR Row := 0 TO MaxRow DO
+        Rows[Row] := ColList.Create;
+    TRY
+        FOR Tree IN Trees DO
+            Rows[Tree.Row].Add(Tree.Col);
+
+        FOR Row := 0 TO MaxRow DO
         BEGIN
-            IF Grid[ULRow][ULCol] THEN
-            BEGIN
-                FOR URCol := ULCol + 1 TO LastCol DO
-                    IF Grid[ULRow][URCol] THEN
-                    BEGIN
-                        Delta := URCol - ULCol;
-                        LLRow := ULRow + Delta;
-                        IF (LLRow <= LastRow) AND Grid[LLRow][ULCol] AND Grid[LLRow][URCol] THEN
-                            Inc(Result)
-                    END
-            END
+            Cols := Rows[Row];
+            Cols.Sort;
+            FOR I := 0 TO Cols.Count - 2 DO
+                FOR J := I + 1 TO Cols.Count - 1 DO
+                BEGIN
+                    Corner.Row := Row + (Cols[J] - Cols[I]);
+                    IF Corner.Row > MaxRow THEN
+                        BREAK;
+                    Corner.Col := Cols[I];
+                    IF NOT Trees.Contains(Corner) THEN
+                        CONTINUE;
+                    Corner.Col := Cols[J];
+                    IF Trees.Contains(Corner) THEN
+                        Inc(Result)
+                END
         END
+    FINALLY
+        FOR Row := 0 TO MaxRow DO
+            Rows[Row].Free
+    END
 END;
 
 BEGIN
     IF ParamCount < 1 THEN
         Usage;
-    Grid := ReadFile(ParamStr(1));
-    Count := ScanGrid(Grid);
-    WriteLn('Answer = ', Count)
+    Trees := ReadFile(ParamStr(1));
+    TRY
+        Count := CountSquares(Trees);
+        WriteLn('Answer = ', Count)
+    FINALLY
+        Trees.Free
+    END
 END.
