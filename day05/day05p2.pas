@@ -3,7 +3,7 @@ PROGRAM DAY05P2;
 {$mode objfpc}{$H+}
 
 USES
-    Generics.Collections, SysUtils;
+    Generics.Collections, RegExpr, SysUtils;
 
 TYPE
     Button = INTERFACE
@@ -167,111 +167,41 @@ END;
 
 FUNCTION ParseButtons(CONST ButtonString : String) : ButtonArray;
 VAR
-    I, M, N         : Integer;
-    OpenBracket     : Boolean;
-
+    Re      : TRegExpr;
+    B       : Button;
+    Matched : Integer;          { characters covered by buttons }
 BEGIN
-    I := 1;
-    OpenBracket := False;
-    Result := Nil;
-    WHILE I <= Length(ButtonString) DO
-    BEGIN
-        CASE ButtonString[I] OF
-            '[':
-                IF OpenBracket THEN
-                    Error('unexpected left bracket')
+    Result := NIL;
+    Matched := 0;
+    Re := TRegExpr.Create(
+        '\[(?:(\d)|\*(\d)|/(\d)|(\d)->(\d)|(oct)|(bksp))\]');
+    TRY
+        IF Re.Exec(ButtonString) THEN
+            REPEAT
+                IF Re.Match[1] <> '' THEN
+                    B := AppendButton.Create(StrToInt(Re.Match[1]))
+                ELSE IF Re.Match[2] <> '' THEN
+                    B := MultButton.Create(StrToInt(Re.Match[2]))
+                ELSE IF Re.Match[3] <> '' THEN
+                    B := DivButton.Create(StrToInt(Re.Match[3]))
+                ELSE IF Re.Match[4] <> '' THEN
+                    B := TransformButton.Create(StrToInt(Re.Match[4]),
+                                                StrToInt(Re.Match[5]))
+                ELSE IF Re.Match[6] <> '' THEN
+                    B := OctalButton.Create
                 ELSE
-                    OpenBracket := NOT OpenBracket;
-            ' ':
-                If OpenBracket THEN
-                    Error('space character detected inside brackets');
-            ']':
-                IF NOT OpenBracket THEN
-                    Error('unexpected right bracket')
-                ELSE
-                    OpenBracket := NOT OpenBracket;
-            '0'..'9':
-                IF OpenBracket THEN
-                    IF ButtonString[I + 1] = ']' THEN
-                    BEGIN
-                        N := Ord(ButtonString[I]) - Ord('0');
-                        SetLength(Result, Length(Result) + 1);
-                        Result[High(Result)] := AppendButton.Create(N);
-                    END
-                    ELSE IF (ButtonString[I + 1] = '-') AND
-                        (ButtonString[I + 2] = '>') AND
-                        (ButtonString[I + 3] IN ['0'..'9']) THEN
-                    BEGIN
-                        M := Ord(ButtonString[I]) - Ord('0');
-                        N := Ord(ButtonString[I + 3]) - Ord('0');
-                        SetLength(Result, Length(Result) + 1);
-                        Result[High(Result)] := TransformButton.Create(M, N);
-                        Inc(I, 3)
-                    END
-                    ELSE
-                        Error('unexpected character following digit')
-                ELSE
-                    Error('digit appears outside of bracket');
-            '*':
-                IF OpenBracket THEN
-                    IF ButtonString[I + 1] IN ['0'..'9'] THEN
-                    BEGIN
-                        N := Ord(ButtonString[I + 1]) - Ord('0');
-                        SetLength(Result, Length(Result) + 1);
-                        Result[High(Result)] := MultButton.Create(N);
-                        Inc(I)
-                    END
-                    ELSE
-                        Error('expected digit following *')
-                ELSE
-                    Error('* appears outside of bracket');
-            '/':
-                IF OpenBracket THEN
-                    IF ButtonString[I + 1] IN ['0'..'9'] THEN
-                    BEGIN
-                        N := Ord(ButtonString[I + 1]) - Ord('0');
-                        SetLength(Result, Length(Result) + 1);
-                        Result[High(Result)] := DivButton.Create(N);
-                        Inc(I)
-                    END
-                    ELSE
-                        Error('expected digit following /')
-                ELSE
-                    Error('/ appears outside of bracket');
-            'b':
-                IF OpenBracket THEN
-                    IF (ButtonString[I + 1] = 'k') AND
-                        (ButtonString[I + 2] = 's') AND
-                        (ButtonString[I + 3] = 'p') THEN
-                    BEGIN
-                        SetLength(Result, Length(Result) + 1);
-                        Result[High(Result)] := BackspaceButton.Create;
-                        Inc(I, 3)
-                    END
-                    ELSE
-                        Error('expected ''k'' character following ''b''')
-                ELSE
-                    Error('''b'' character appears outside of bracket');
-            'o':
-                IF OpenBracket THEN
-                    IF (ButtonString[I + 1] = 'c') AND
-                        (ButtonString[I + 2] = 't') THEN
-                    BEGIN
-                        SetLength(Result, Length(Result) + 1);
-                        Result[High(Result)] := OctalButton.Create;
-                        Inc(I, 2)
-                    END
-                    ELSE
-                        Error('expected ''c'' chracter following ''o''')
-                ELSE
-                    Error('''o'' chracter appears outside of bracket');
-            ELSE
-                Error('unexpected character in input:' + ButtonString[I])
-        END;
-        Inc(I)
+                    B := BackspaceButton.Create;
+                SetLength(Result, Length(Result) + 1);
+                Result[High(Result)] := B;
+                Inc(Matched, Re.MatchLen[0])
+            UNTIL NOT Re.ExecNext
+    FINALLY
+        Re.Free
     END;
-    IF OpenBracket THEN
-        Error('unterminated left bracket at end')
+    IF Matched + Length(ButtonString)
+            - Length(StringReplace(ButtonString, ' ', '', [rfReplaceAll]))
+            <> Length(ButtonString) THEN
+        Error('unrecognised text in input')
 END;
 
 FUNCTION CalcAllPossible(CONST Buttons : ButtonArray) : UInt64;
