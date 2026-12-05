@@ -167,12 +167,11 @@ FUNCTION ParseButtons(CONST ButtonString : String) : ButtonArray;
 VAR
     Re      : TRegExpr;
     B       : Button;
-    Matched : Integer;          { characters covered by buttons }
+    Matched : Integer;
 BEGIN
     Result := NIL;
     Matched := 0;
-    Re := TRegExpr.Create(
-        '\[(?:(\d)|\*(\d)|/(\d)|(\d)->(\d)|(oct)|(bksp))\]');
+    Re := TRegExpr.Create('\[(?:(\d)|\*(\d)|/(\d)|(\d)->(\d)|(oct)|(bksp))\]');
     TRY
         IF Re.Exec(ButtonString) THEN
             REPEAT
