@@ -294,7 +294,7 @@ BEGIN
             FOR B IN Buttons DO
             BEGIN
                 Y := B.Apply(X);
-                IF (Y <= 9999) AND (NOT Numbers.Contains(Y)) THEN
+                IF (Y <= 9999) AND NOT Numbers.Contains(Y) THEN
                 BEGIN
                     Numbers.Add(Y);
                     Q.Enqueue(Y);
