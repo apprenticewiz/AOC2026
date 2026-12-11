@@ -1,4 +1,4 @@
-PROGRAM DAY07P2;
+PROGRAM DAY07P1;
 
 {$mode objfpc}{$H+}
 
